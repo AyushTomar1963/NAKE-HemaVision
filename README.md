@@ -39,7 +39,8 @@ The first version used `Hb = 0.085·a* + 0.04·EI + 1.2` and ran a ConvNeXt netw
 ## How it works
 
 ```
-camera (5 frames) or upload → Next.js /api/analyze → FastAPI /analyze
+camera view → /check → live hints ("too dark", "show the white of the eye")
+camera (5 frames, taken automatically when the view is good) or upload → /analyze
   1. Find the conjunctiva    small U-Net (ONNX), zooming in if the lid is small
   2. Refuse bad photos       no lid, blur, dark, glare, colours unlike the training photos
   3. Measure colour          CIELAB percentiles and spread over the tissue
@@ -50,6 +51,16 @@ camera (5 frames) or upload → Next.js /api/analyze → FastAPI /analyze
 On held-out patients the outline overlaps the hand-drawn one with a Dice score of 0.90–0.92.
 
 The app never answers "no sign" if the white of the eye is missing or tinted, if the frames disagree, or if the person belongs to an untested group.
+
+### The website
+
+| Page | What it is for |
+| --- | --- |
+| `/` | What the scan does and how to take a good photo |
+| `/scan` | Three steps: who is being scanned, the photo, the result and what to do next |
+| `/accuracy` | How often it is right and wrong, read live from the backend's validation report |
+
+The browser only talks to Next.js (`/api/check`, `/api/analyze`), which passes requests on to the Python service.
 
 ## Run it
 
@@ -81,6 +92,10 @@ Open <http://localhost:3000>. Browsers only allow the camera on `localhost` or o
 ### API
 
 `POST /analyze` takes multipart form data: `file` (1–8 images of the same eye) and `population`, which is one of `woman`, `man`, `pregnant_t1`, `pregnant_t2`, `pregnant_t3`, `child_6_23m`, `child_24_59m`, `child_5_11y` or `child_12_14y`.
+
+`POST /check` takes one image as `file` and returns `{"ready", "code", "hint"}` for live camera guidance. It never returns an estimate.
+
+`GET /model` returns the validation report and cutoffs. Interactive API docs are at `/docs`.
 
 Errors look like `{"detail": {"code", "message"}}`. Status 422 means the photo should be retaken.
 

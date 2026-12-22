@@ -1,6 +1,7 @@
 """HemaVision API: anaemia screening from photos of the inner lower eyelid."""
 
 import os
+from contextlib import asynccontextmanager
 from functools import lru_cache
 
 import cv2
@@ -9,6 +10,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
+from hemavision.schemas import CheckResult, ScreenResult
 from hemavision.service import Retake, Screener
 from hemavision.who import CUTOFFS, VALIDATED
 
@@ -16,18 +18,25 @@ MAX_FILES = 8
 MAX_BYTES = 15 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 
-app = FastAPI(title="HemaVision", version="2.0.0")
+
+@lru_cache(maxsize=1)
+def screener() -> Screener:
+    return Screener()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    screener()  # load the models now, so the first scan is not slow
+    yield
+
+
+app = FastAPI(title="HemaVision", version="2.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
-
-
-@lru_cache(maxsize=1)
-def screener() -> Screener:
-    return Screener()
 
 
 def decode(contents: bytes) -> np.ndarray:
@@ -47,7 +56,7 @@ def decode(contents: bytes) -> np.ndarray:
 
 @app.get("/")
 def root():
-    return {"service": "HemaVision", "analyze": "POST /analyze", "health": "GET /health", "model": "GET /model"}
+    return {"service": "HemaVision", "analyze": "POST /analyze", "check": "POST /check", "health": "GET /health", "model": "GET /model"}
 
 
 @app.get("/health")
@@ -66,15 +75,23 @@ def model_card():
     return {"populations": populations, "validation": screener().report}
 
 
+@app.post("/check")
+async def check(file: UploadFile = File(...)) -> CheckResult:
+    """Live camera guidance: is this view good enough, and if not, what should change?"""
+    contents = await file.read(MAX_BYTES + 1)
+    return await run_in_threadpool(lambda: screener().check(decode(contents)))
+
+
 @app.post("/analyze")
-async def analyze(file: list[UploadFile] = File(...), population: str = Form(...)):
+async def analyze(file: list[UploadFile] = File(...), population: str = Form(...)) -> ScreenResult:
     """Screen one photo, or several frames of the same eye (more frames, less noise)."""
     if population not in CUTOFFS:
         raise HTTPException(400, {"code": "bad_population", "message": f"population must be one of {sorted(CUTOFFS)}"})
     if len(file) > MAX_FILES:
         raise HTTPException(400, {"code": "too_many", "message": f"Send at most {MAX_FILES} photos."})
-    images = [decode(await f.read(MAX_BYTES + 1)) for f in file]
+    contents = [await f.read(MAX_BYTES + 1) for f in file]
     try:
-        return await run_in_threadpool(screener().screen, images, population)
+        # Decoding is slow enough to hold up other requests, so it runs in the thread too.
+        return await run_in_threadpool(lambda: screener().screen([decode(c) for c in contents], population))
     except Retake as exc:
         raise HTTPException(422, {"code": exc.code, "message": exc.message}) from exc

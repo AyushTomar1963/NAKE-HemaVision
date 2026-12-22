@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -70,6 +71,30 @@ def test_health_and_model_card():
     card = client.get("/model").json()
     assert {p["id"] for p in card["populations"]} == set(CUTOFFS)
     assert card["validation"]["patients"] > 200
+
+
+# --- live camera guidance ---------------------------------------------------
+
+def test_check_gives_a_hint_and_never_an_estimate():
+    r = client.post("/check", files={"file": ("f.png", png(np.zeros((480, 640, 3), np.uint8)), "image/png")})
+    assert r.status_code == 200
+    assert r.json() == {"ready": False, "code": "too_dark", "hint": service.HINTS["too_dark"]}
+    bright = client.post("/check", files={"file": ("f.png", png(np.full((480, 640, 3), 180, np.uint8)), "image/png")})
+    assert bright.json()["code"] == "no_conjunctiva"
+    # Bright drawing on a dark background: the light is fine, there is just no eyelid.
+    sample = client.post("/check", files={"file": (BACKEND / "test_conjunctiva.jpg").open("rb")})
+    assert sample.json()["code"] == "no_conjunctiva"
+    assert client.post("/check", files={"file": ("f.png", b"junk", "image/png")}).status_code == 400
+
+
+def test_check_wants_neutral_white_before_it_says_ready(screener):
+    assert screener.check((14.0, True))["ready"]
+    assert screener.check((14.0, False))["code"] == "no_white"
+
+
+def test_every_refusal_has_a_live_hint():
+    codes = set(re.findall(r'Retake\("(\w+)"', Path(service.__file__).read_text()))
+    assert codes and codes <= set(service.HINTS)
 
 
 # --- colour handling --------------------------------------------------------

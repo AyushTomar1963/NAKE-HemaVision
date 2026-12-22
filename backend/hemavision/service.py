@@ -18,8 +18,22 @@ ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
 MIN_SHARPNESS = 1.5
 MAX_GLARE = 0.25
 MAX_DARK = 0.35
+DARK_SCENE = 60
+TOO_DARK = "The photo is too dark. Face a window or a bright, white light."
 MAX_TISSUE_FRACTION = 0.8
 FRAME_DISAGREEMENT_G_DL = 1.0
+
+# Short versions of the retake messages, shown over the live camera view.
+HINTS = {
+    "no_conjunctiva": "Pull the lower lid down and fit the pink part in the guide",
+    "not_an_eyelid": "Move back a little so the white of the eye shows",
+    "too_dark": "Too dark. Face a window or a white light",
+    "overexposed": "Too bright. Turn away from the direct light",
+    "blurred": "Blurry. Hold still, or move back a little",
+    "unusual_colour": "The light looks coloured. Try plain daylight",
+    "no_white": "Show some of the white of the eye. If it is in view, try whiter light",
+    "ready": "Good. Hold still",
+}
 
 
 class Retake(Exception):
@@ -83,13 +97,15 @@ class Screener:
         image = imaging.limit_size(image)
         mask = self.find_tissue(image)
         if mask.sum() < imaging.MIN_TISSUE_PIXELS:
+            if np.percentile(image.max(axis=2), 99) < DARK_SCENE:  # the light is the problem, not the aim
+                raise Retake("too_dark", TOO_DARK)
             raise Retake("no_conjunctiva", "The inner lower eyelid was not found. Pull the lid down gently, "
                          "look up, and fill the guide with the pink inner surface.")
         q = imaging.quality(image, mask)
         if q["tissue_fraction"] > MAX_TISSUE_FRACTION:
             raise Retake("not_an_eyelid", "This does not look like an eyelid photo. Include some of the white of the eye.")
         if q["dark_fraction"] > MAX_DARK:
-            raise Retake("too_dark", "The photo is too dark. Face a window or a bright, white light.")
+            raise Retake("too_dark", TOO_DARK)
         if q["glare_fraction"] > MAX_GLARE:
             raise Retake("overexposed", "The eyelid is overexposed. Turn the flash off or move out of direct sun.")
         if q["sharpness"] < MIN_SHARPNESS:
@@ -103,6 +119,14 @@ class Screener:
             raise Retake("unusual_colour", "The colours are unlike any eyelid photo this model has seen. "
                          "Use plain white light, without filters or coloured walls nearby.")
         return Frame(x, imaging.neutral_sclera(image, mask), q, outline(mask))
+
+    def check(self, image: np.ndarray) -> dict:
+        """Is this camera view good enough to scan? Never estimates anything."""
+        try:
+            code = "ready" if self.analyse_frame(image).light_checked else "no_white"
+        except Retake as exc:
+            code = exc.code
+        return {"ready": code == "ready", "code": code, "hint": HINTS[code]}
 
     def estimate(self, features: np.ndarray, population: str) -> float:
         sexes = SEXES.get(population, (0.0, 1.0))
