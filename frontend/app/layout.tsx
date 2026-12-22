@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HemaVision AI",
-  description: "Non-invasive conjunctival anemia screener",
+  title: "HemaVision",
+  description: "Anaemia screening from a photo of the inner lower eyelid",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

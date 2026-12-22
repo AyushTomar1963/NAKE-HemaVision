@@ -1,0 +1,4 @@
+-r ../backend/requirements.txt
+torch>=2.4
+onnx>=1.16
+scikit-learn>=1.5

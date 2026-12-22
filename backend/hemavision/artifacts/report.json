@@ -1,0 +1,118 @@
+{
+  "dataset": "Eyes-defy-anemia (CC BY 4.0, doi:10.21227/t5s2-4j73)",
+  "patients": 210,
+  "patients_measured": 207,
+  "interval_coverage": 0.9,
+  "model": {
+    "interval_half_width": 3.84,
+    "likely_margin": -0.604,
+    "unlikely_margin": 1.381
+  },
+  "patient_cv": {
+    "n": 207,
+    "n_anaemic": 88,
+    "mae": 1.208,
+    "bias": -0.005,
+    "r": 0.749,
+    "mae_always_guess_median": 1.983,
+    "auc": 0.885
+  },
+  "patient_cv_simulated_lighting_mae": 1.213,
+  "by_site": {
+    "india": {
+      "n": 94,
+      "n_anaemic": 67,
+      "mae": 1.237,
+      "bias": 0.188,
+      "r": 0.685,
+      "mae_always_guess_median": 1.703,
+      "auc": 0.746
+    },
+    "italy": {
+      "n": 113,
+      "n_anaemic": 21,
+      "mae": 1.183,
+      "bias": -0.165,
+      "r": 0.616,
+      "mae_always_guess_median": 1.532,
+      "auc": 0.865
+    }
+  },
+  "by_sex": {
+    "women": {
+      "n": 83,
+      "n_anaemic": 51,
+      "mae": 1.224,
+      "bias": -0.04,
+      "r": 0.606,
+      "mae_always_guess_median": 1.687,
+      "auc": 0.863
+    },
+    "men": {
+      "n": 124,
+      "n_anaemic": 37,
+      "mae": 1.197,
+      "bias": 0.019,
+      "r": 0.615,
+      "mae_always_guess_median": 1.543,
+      "auc": 0.883
+    }
+  },
+  "unseen_hospital": {
+    "india": {
+      "n": 94,
+      "n_anaemic": 67,
+      "mae": 1.89,
+      "bias": 1.499,
+      "r": 0.582,
+      "mae_always_guess_median": 1.703,
+      "auc": 0.608
+    },
+    "italy": {
+      "n": 115,
+      "n_anaemic": 22,
+      "mae": 2.392,
+      "bias": -1.99,
+      "r": 0.496,
+      "mae_always_guess_median": 1.547,
+      "auc": 0.804
+    }
+  },
+  "bands_likely_uncertain_unlikely": {
+    "anaemic": [
+      56,
+      29,
+      3
+    ],
+    "not_anaemic": [
+      12,
+      47,
+      60
+    ],
+    "hb_below_8": [
+      1,
+      2,
+      0
+    ],
+    "unseen_india_anaemic": [
+      6,
+      56,
+      5
+    ],
+    "unseen_india_not_anaemic": [
+      0,
+      21,
+      6
+    ],
+    "unseen_italy_anaemic": [
+      20,
+      2,
+      0
+    ],
+    "unseen_italy_not_anaemic": [
+      44,
+      49,
+      0
+    ]
+  }
+}
